@@ -1,0 +1,208 @@
+// Prisma schema — MySQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Session {
+  id                  String    @id @db.VarChar(255)
+  shop                String    @db.VarChar(255)
+  state               String    @db.VarChar(255)
+  isOnline            Boolean   @default(false)
+  scope               String?   @db.Text
+  expires             DateTime?
+  accessToken         String    @db.Text
+  userId              BigInt?
+  firstName           String?   @db.VarChar(255)
+  lastName            String?   @db.VarChar(255)
+  email               String?   @db.VarChar(255)
+  accountOwner        Boolean   @default(false)
+  locale              String?   @db.VarChar(64)
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
+  refreshToken        String?   @db.Text
+  refreshTokenExpires DateTime?
+}
+
+model AppSettings {
+  id                   String   @id @default(uuid()) @db.VarChar(191)
+  shop                 String   @unique @db.VarChar(255)
+  aiAgentName          String   @default("AI Assistant") @db.VarChar(255)
+  systemPrompt         String   @default("You are a helpful customer support agent for our online store.") @db.VarChar(4000)
+
+  allowOrderTracking      Boolean  @default(true)
+  allowRefundRequests     Boolean  @default(true)
+  allowProductLookup      Boolean  @default(true)
+  allowShippingEstimates  Boolean  @default(false)
+  allowStorePolicies      Boolean  @default(false)
+
+  returnWindowDays        Int      @default(30)
+
+  enabledCategories    String   @default("Tracking,Refund,Inquiry") @db.VarChar(500)
+
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model ChatConversation {
+  id               String   @id @default(uuid()) @db.VarChar(191)
+  shop             String   @db.VarChar(255)
+  customerId       String?  @db.VarChar(255)
+  status           String   @default("active") @db.VarChar(64)
+  pendingAction    String?  @db.VarChar(128)
+  pendingOrderName String?  @db.VarChar(255)
+  pendingPayload   String?  @db.Text
+  createdAt        DateTime @default(now())
+  messages         ChatMessage[]
+}
+
+model ChatMessage {
+  id             String           @id @default(uuid()) @db.VarChar(191)
+  conversationId String           @db.VarChar(191)
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         String           @db.VarChar(64)
+  text           String           @db.Text
+  createdAt      DateTime         @default(now())
+
+  @@index([conversationId])
+}
+
+model ReturnRequestLog {
+  id               String   @id @default(uuid()) @db.VarChar(191)
+  shop             String   @db.VarChar(255)
+  shopifyReturnId  String?  @db.VarChar(255)
+  returnName       String?  @db.VarChar(255)
+  orderId          String   @db.VarChar(255)
+  orderName        String   @db.VarChar(255)
+  customerEmail    String   @db.VarChar(255)
+  itemTitle        String   @db.VarChar(500)
+  quantity         Int      @default(1)
+  reason           String   @db.VarChar(500)
+  note             String?  @db.Text
+  status           String   @default("REQUESTED") @db.VarChar(64)
+  refundAmount     Float?
+  currency         String   @default("USD") @db.VarChar(16)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([shop, status])
+}
+
+model BillingSettings {
+  id            String   @id @default("default") @db.VarChar(64)
+  currency      String   @default("USD") @db.VarChar(16)
+  trialEnabled  Boolean  @default(true)
+  trialDays     Int      @default(7)
+  updatedAt     DateTime @updatedAt
+}
+
+model Plan {
+  id               String   @id @default(uuid()) @db.VarChar(191)
+  code             String   @unique @db.VarChar(64)
+  name             String   @db.VarChar(255)
+  description      String   @default("") @db.VarChar(2000)
+  monthlyPriceUsd  Float
+  annualPriceUsd   Float
+  hasEmailSupport  Boolean  @default(false)
+  maxCategories    Int      @default(3)
+  monthlyAiTokens  Int      @default(50000)
+  active           Boolean  @default(true)
+  sortOrder        Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  subscriptions    ShopSubscription[]
+}
+
+model ShopAiUsage {
+  id          String   @id @default(uuid()) @db.VarChar(191)
+  shop        String   @db.VarChar(255)
+  periodStart DateTime
+  tokensUsed  Int      @default(0)
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  @@unique([shop, periodStart])
+  @@index([shop])
+}
+
+model ShopSubscription {
+  id                     String    @id @default(uuid()) @db.VarChar(191)
+  shop                   String    @unique @db.VarChar(255)
+  planId                 String    @db.VarChar(191)
+  plan                   Plan      @relation(fields: [planId], references: [id])
+  interval               String    @default("EVERY_30_DAYS") @db.VarChar(64)
+  status                 String    @default("pending") @db.VarChar(64)
+  shopifySubscriptionId  String?   @db.VarChar(255)
+  confirmationUrl        String?   @db.Text
+  trialEndsAt            DateTime?
+  currentPeriodEnd       DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@index([planId])
+}
+
+model EmailConnection {
+  id                   String    @id @default(uuid()) @db.VarChar(191)
+  shop                 String    @unique @db.VarChar(255)
+  provider             String    @db.VarChar(64)
+  emailAddress         String    @db.VarChar(255)
+  encryptedCredentials String    @db.Text
+  status               String    @default("CONNECTED") @db.VarChar(64)
+  lastError            String?   @db.Text
+  lastVerifiedAt       DateTime?
+  lastSyncedAt         DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+}
+
+model EmailOAuthNonce {
+  nonce     String   @id @db.VarChar(255)
+  expiresAt DateTime
+}
+
+model EmailTicket {
+  id                String   @id @default(uuid()) @db.VarChar(191)
+  shop              String   @db.VarChar(255)
+  providerMessageId String   @db.VarChar(255)
+  threadKey         String   @default("") @db.VarChar(255)
+  direction         String   @default("inbound") @db.VarChar(32)
+  fromAddress       String   @db.VarChar(512)
+  subject           String   @default("(no subject)") @db.VarChar(998)
+  bodyPreview       String   @default("") @db.VarChar(1000)
+  fullBody          String   @db.LongText
+  status            String   @default("inbox") @db.VarChar(32)
+  aiDraft           String?  @db.LongText
+  category          String   @default("General") @db.VarChar(128)
+  receivedAt        DateTime @default(now())
+  syncedAt          DateTime @default(now())
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([shop, providerMessageId])
+  @@index([shop, status, receivedAt])
+  @@index([shop, threadKey, receivedAt])
+  @@index([shop, category, status])
+}
+
+model StoreEmbedding {
+  id         String   @id @default(uuid()) @db.VarChar(191)
+  shop       String   @db.VarChar(255)
+  docType    String   @db.VarChar(64) // "product" | "policy" | "collection"
+  externalId String   @db.VarChar(255) // Shopify GID or handle
+  title      String   @db.VarChar(255)
+  content    String   @db.Text
+  embedding  String   @db.MediumText   // JSON array of 384 floats
+  metadata   String?  @db.Text         // JSON: handle, price, tags, imageUrl, category
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([shop, docType])
+  @@index([shop, externalId])
+}
+

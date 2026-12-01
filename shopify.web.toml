@@ -1,0 +1,8 @@
+name = "React Router"
+roles = ["frontend", "backend"]
+webhooks_path = "/webhooks/app/uninstalled"
+
+[commands]
+# Avoid blocking `shopify app dev` when Prisma engine DLL is locked on Windows
+predev = "echo Skipping prisma generate (run manually if schema changed)"
+dev = "npx prisma migrate deploy && npm exec react-router dev"

@@ -1,0 +1,7 @@
+api_version = "2024-04"
+uid = "cd419ab2-20de-a201-933c-0c6bdd883b966a9bf10b"
+
+[[extensions]]
+name = "customer-chat"
+type = "theme"
+handle = "customer-chat"
