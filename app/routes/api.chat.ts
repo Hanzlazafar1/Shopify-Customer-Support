@@ -191,6 +191,34 @@ async function replyFromTrackResult(params: {
   return `${result.summary} You can try again with the same Order #${orderName}, or type cancel.`;
 }
 
+function isBareOrderIdMessage(text: string): boolean {
+  return /^#?\d{3,8}$/.test(text.trim());
+}
+
+function isAffirmativeSameOrder(text: string): boolean {
+  return /^(yes|yeah|yep|yup|same|that\s*one|check\s*(it|that)|ok|okay)$/i.test(
+    text.trim(),
+  );
+}
+
+function isTopicSwitchFromTracking(text: string): boolean {
+  if (extractOrderNameFromText(text) || extractEmailFromText(text)) return false;
+  if (isAffirmativeSameOrder(text)) return false;
+  if (isOrderTrackingIntent(text)) return false;
+  if (isRefundReturnIntent(text)) return true;
+  if (
+    /\b(product|products|sell|snowboard|hoodie|shirt|price|cost|buy|show\s+me|recommend|suggest|available|stock|catalog|collection|policy|policies|shipping|delivery\s+time|return\s+policy|faq)\b/i.test(
+      text,
+    )
+  ) {
+    return true;
+  }
+  if (/^(hi|hello|hey|salam|bye|goodbye|thanks|thank\s+you)\b/i.test(text.trim())) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * 2-step Order Tracking: Order ID → email → Shopify validate + track.
  * Returns reply string if handled; null to fall through to sim/AI.
@@ -232,20 +260,45 @@ async function handleOrderTrackingFlow(params: {
 
   // Continue pending flow
   if (conversation.pendingAction === PENDING_ORDER_TRACKING) {
+    if (isTopicSwitchFromTracking(message)) {
+      await clearPendingAction(conversation.id);
+      return null;
+    }
+
     const orderFromMsg = extractOrderNameFromText(message);
     const emailFromMsg = extractEmailFromText(message);
+    const mem = getRememberedCredentials(conversation.pendingPayload);
 
     // Still need order id
     if (!conversation.pendingOrderName) {
+      if (!orderFromMsg && !emailFromMsg && isAffirmativeSameOrder(message) && mem.orderName && mem.email) {
+        const result = await trackOrderByNameAndEmail(shop, mem.orderName, mem.email);
+        return replyFromTrackResult({
+          conversationId: conversation.id,
+          orderName: mem.orderName,
+          result,
+          email: mem.email,
+        });
+      }
       if (orderFromMsg && emailFromMsg) {
         const result = await trackOrderByNameAndEmail(shop, orderFromMsg, emailFromMsg);
         return replyFromTrackResult({
           conversationId: conversation.id,
           orderName: orderFromMsg,
           result,
+          email: emailFromMsg,
         });
       }
       if (orderFromMsg) {
+        if (mem.email) {
+          const result = await trackOrderByNameAndEmail(shop, orderFromMsg, mem.email);
+          return replyFromTrackResult({
+            conversationId: conversation.id,
+            orderName: orderFromMsg,
+            result,
+            email: mem.email,
+          });
+        }
         await keepOrderTrackingPending(conversation.id, orderFromMsg);
         return `Got Order #${orderFromMsg}. For security, please share the email address used at checkout.`;
       }
@@ -262,8 +315,7 @@ async function handleOrderTrackingFlow(params: {
       await keepOrderTrackingPending(conversation.id, orderFromMsg);
     }
 
-    const mem = getRememberedCredentials(conversation.pendingPayload);
-    const email = emailFromMsg || mem.email;
+    const email = emailFromMsg || (orderFromMsg ? mem.email : undefined);
     if (!email) {
       if (orderFromMsg) {
         return `Updated to Order #${orderFromMsg}. Now please share the checkout email.`;
@@ -280,31 +332,51 @@ async function handleOrderTrackingFlow(params: {
     });
   }
 
-  // Start new tracking flow
-  if (isOrderTrackingIntent(message)) {
+  // Start new tracking flow OR intercept bare Order ID (#1007 / 1007) when tracking history exists
+  const mem = getRememberedCredentials(conversation.pendingPayload);
+  const historyMem =
+    !mem.orderName || !mem.email
+      ? await findRememberedCredentialsFromHistory(conversation.id)
+      : {};
+  const hasTrackingContext = Boolean(
+    mem.orderName || mem.email || historyMem.orderName || historyMem.email,
+  );
+
+  if (isOrderTrackingIntent(message) || (isBareOrderIdMessage(message) && hasTrackingContext)) {
     const orderFromMsg = extractOrderNameFromText(message);
     const emailFromMsg = extractEmailFromText(message);
+    const rememberedOrder = mem.orderName || historyMem.orderName;
+    const rememberedEmail = mem.email || historyMem.email;
 
-    // Check remembered credentials from memory / history
-    const mem = getRememberedCredentials(conversation.pendingPayload);
-    const historyMem = (!mem.orderName || !mem.email) ? await findRememberedCredentialsFromHistory(conversation.id) : {};
-    const effectiveOrder = orderFromMsg || mem.orderName || historyMem.orderName;
-    const effectiveEmail = emailFromMsg || mem.email || historyMem.email;
-
-    if (effectiveOrder && effectiveEmail) {
-      await keepOrderTrackingPending(conversation.id, effectiveOrder);
-      const result = await trackOrderByNameAndEmail(shop, effectiveOrder, effectiveEmail);
+    if (orderFromMsg && emailFromMsg) {
+      await keepOrderTrackingPending(conversation.id, orderFromMsg);
+      const result = await trackOrderByNameAndEmail(shop, orderFromMsg, emailFromMsg);
       return replyFromTrackResult({
         conversationId: conversation.id,
-        orderName: effectiveOrder,
+        orderName: orderFromMsg,
         result,
-        email: effectiveEmail,
+        email: emailFromMsg,
       });
     }
 
-    if (effectiveOrder) {
-      await keepOrderTrackingPending(conversation.id, effectiveOrder);
-      return `Got Order #${effectiveOrder}. For security, please share the email address used at checkout.`;
+    if (orderFromMsg) {
+      if (rememberedEmail) {
+        await keepOrderTrackingPending(conversation.id, orderFromMsg);
+        const result = await trackOrderByNameAndEmail(shop, orderFromMsg, rememberedEmail);
+        return replyFromTrackResult({
+          conversationId: conversation.id,
+          orderName: orderFromMsg,
+          result,
+          email: rememberedEmail,
+        });
+      }
+      await keepOrderTrackingPending(conversation.id, orderFromMsg);
+      return `Got Order #${orderFromMsg}. For security, please share the email address used at checkout.`;
+    }
+
+    if (rememberedOrder) {
+      await keepOrderTrackingPending(conversation.id, null);
+      return `Would you like to check Order #${rememberedOrder} again, or enter a different Order ID?`;
     }
 
     await keepOrderTrackingPending(conversation.id, null);
@@ -619,6 +691,8 @@ STRICT ANTI-HALLUCINATION RULES:
 1. NEVER invent, assume, or fabricate store details, product names, prices, or policies.
 2. If a customer asks for a product, category, or information that is NOT present in the verified store context, you MUST politely state that our store does not carry it or that you do not have that information.
 3. If the customer asks for the store name, use ONLY the official store name (${officialStoreName}).
+4. NEVER invent or copy an order's date, fulfillment status, payment status, or tracking number from earlier messages in the chat history. Always call track_order.
+5. If the user asks about an order in any language, slang, or with typos (e.g., 'did 1007 ship?', 'mera parcel kahan hai?'), call track_order.
 
 ${settings.systemPrompt}
 ${buildFeatureRules(settings)}${storeContextBlock}${ragContextBlock}
@@ -640,54 +714,120 @@ CRITICAL: Introduce yourself and say your name ONLY once at the very beginning o
                 : msg.text,
           }));
 
-          /* =========================================================================
-             [ORIGINAL CLAUDE ANTHROPIC FLOW - COMMENTED OUT FOR TESTING]
-             const { tokensFromAnthropicUsage } = await import("../services/ai-usage.server");
-             const { createAnthropicClient, getAnthropicModel } = await import("../services/anthropic.server");
-             const anthropicClient = createAnthropicClient();
-             const chosenModel = getAnthropicModel();
-             console.log(`🤖 [ANTHROPIC CLAUDE LLM] Calling model "${chosenModel}" for query: "${message}"`);
-             const response = await anthropicClient.messages.create({
-               model: chosenModel,
-               max_tokens: 250,
-               system: systemInstructions,
-               messages: formattedMessages,
-             });
-             await recordAiTokens(shop, tokensFromAnthropicUsage(response.usage));
-             if (response.content && response.content[0] && response.content[0].type === "text") {
-               finalBotResponse = response.content[0].text;
-             } else {
-               finalBotResponse = "I am processing your request but could not format the text. Please try again.";
-             }
-             ========================================================================= */
-
-          // ⚡ [ACTIVE TEST LLM: GROQ QWEN-3.8-27B]
-          const { createGroqChatCompletion, getGroqModel } = await import(
-            "../services/groq.server"
-          );
-          const chosenModel = getGroqModel();
-          console.log(`⚡ [GROQ LLM] Calling model "${chosenModel}" for query: "${message}"`);
-
-          const groqMessages = [
-            { role: "system" as const, content: systemInstructions },
-            ...formattedMessages,
-          ];
-
-          const groqResponse = await createGroqChatCompletion({
-            messages: groqMessages,
-            model: chosenModel,
-            max_tokens: 250,
-            temperature: 0.5,
+          // 3) Forced LLM Intent Router (tool_choice: "required")
+          const { routeUserIntent } = await import("../services/intent-router.server");
+          const route = await routeUserIntent({
+            message,
+            recentHistory: formattedMessages.slice(0, -1).slice(-3),
+            pendingAction: conversation.pendingAction,
+            pendingOrderName: conversation.pendingOrderName,
           });
+          console.log(
+            `🧭 [INTENT ROUTER:${route.source}] "${message}" -> ${route.intent}` +
+              (route.orderName ? ` order=${route.orderName}` : "") +
+              (route.email ? ` email=${route.email}` : ""),
+          );
 
-          await recordAiTokens(shop, groqResponse.usage.total_tokens);
+          let totalTokens = route.tokensUsed;
 
-          if (groqResponse.text) {
-            finalBotResponse = groqResponse.text;
+          if (route.intent === "track_order") {
+            if (!settings.allowOrderTracking) {
+              finalBotResponse =
+                "Order tracking is currently unavailable. Please contact the store for help.";
+            } else {
+              const mem = getRememberedCredentials(conversation.pendingPayload);
+              const orderName = route.orderName;
+              const email = route.email || mem.email;
+
+              if (orderName && email) {
+                await keepOrderTrackingPending(conversation.id, orderName);
+                const result = await trackOrderByNameAndEmail(shop, orderName, email);
+                finalBotResponse = await replyFromTrackResult({
+                  conversationId: conversation.id,
+                  orderName,
+                  result,
+                  email,
+                });
+              } else if (orderName) {
+                await keepOrderTrackingPending(conversation.id, orderName);
+                finalBotResponse = `Got Order #${orderName}. For security, please share the email address used at checkout.`;
+              } else if (mem.orderName) {
+                await keepOrderTrackingPending(conversation.id, null);
+                finalBotResponse = `Would you like to check Order #${mem.orderName} again, or enter a different Order ID?`;
+              } else {
+                await keepOrderTrackingPending(conversation.id, null);
+                finalBotResponse = `I can help track your order. Please enter your Order ID (e.g. #1001).`;
+              }
+            }
+          } else if (route.intent === "start_return") {
+            if (!settings.allowRefundRequests) {
+              finalBotResponse =
+                "Returns and refunds are currently unavailable in chat. Please contact the store for help.";
+            } else {
+              const synthetic = [
+                "return order",
+                route.orderName ? `#${route.orderName}` : "",
+                route.email || "",
+              ]
+                .filter(Boolean)
+                .join(" ");
+              const reply = await handleRefundReturnFlow({
+                shop,
+                conversation: {
+                  id: conversation.id,
+                  pendingAction: conversation.pendingAction,
+                  pendingOrderName: conversation.pendingOrderName,
+                  pendingPayload: conversation.pendingPayload,
+                },
+                settings: {
+                  allowRefundRequests: settings.allowRefundRequests,
+                  returnWindowDays: settings.returnWindowDays ?? 30,
+                },
+                message: synthetic,
+              });
+              finalBotResponse =
+                reply ||
+                "I can help with your return. Please share your Order ID (e.g. #1001).";
+            }
           } else {
+            // search_products, cancel_order, or store_faq → Local Vector RAG + Qwen answer
+            if (route.intent === "search_products" && settings.allowProductLookup && !productCards.length) {
+              const lookup = await handleProductLookupFlow({
+                shop,
+                conversation,
+                settings: { allowProductLookup: true },
+                message: route.query || message,
+              });
+              if (lookup?.products?.length) {
+                productCards = lookup.products;
+              }
+            }
+
+            const { createGroqChatCompletion, getGroqModel } = await import(
+              "../services/groq.server"
+            );
+            const chosenModel = getGroqModel();
+            console.log(`⚡ [GROQ LLM] Answering (${route.intent}) with "${chosenModel}"`);
+
+            const groqMessages = [
+              { role: "system" as const, content: systemInstructions },
+              ...formattedMessages,
+            ];
+
+            const groqResponse = await createGroqChatCompletion({
+              messages: groqMessages,
+              model: chosenModel,
+              max_tokens: 250,
+              temperature: 0.4,
+            });
+            totalTokens += groqResponse.usage.total_tokens;
+
             finalBotResponse =
+              groqResponse.text ||
               "I am processing your request but could not format the text. Please try again.";
           }
+
+          await recordAiTokens(shop, totalTokens);
         } catch (aiErr: any) {
           if (aiErr?.name === "AiQuotaError") {
             finalBotResponse =

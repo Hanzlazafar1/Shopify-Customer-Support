@@ -7,6 +7,12 @@ export type OrderTrackResult =
 type ShopifyOrderNode = {
   name: string;
   email?: string | null;
+  customer?: {
+    email?: string | null;
+    defaultEmailAddress?: {
+      emailAddress?: string | null;
+    } | null;
+  } | null;
   displayFulfillmentStatus?: string | null;
   displayFinancialStatus?: string | null;
   processedAt?: string | null;
@@ -27,6 +33,12 @@ const ORDER_TRACK_QUERY = `#graphql
       nodes {
         name
         email
+        customer {
+          email
+          defaultEmailAddress {
+            emailAddress
+          }
+        }
         displayFulfillmentStatus
         displayFinancialStatus
         processedAt
@@ -50,6 +62,12 @@ const ORDER_TRACK_QUERY_BASIC = `#graphql
       nodes {
         name
         email
+        customer {
+          email
+          defaultEmailAddress {
+            emailAddress
+          }
+        }
         displayFulfillmentStatus
         displayFinancialStatus
         processedAt
@@ -368,9 +386,16 @@ export async function trackOrderByNameAndEmail(
       };
     }
 
-    const matched = orders.find(
-      (o) => (o.email || "").trim().toLowerCase() === cleanEmail,
-    );
+    const matched = orders.find((o) => {
+      const candidates = [
+        o.email,
+        o.customer?.email,
+        o.customer?.defaultEmailAddress?.emailAddress,
+      ];
+      return candidates.some(
+        (c) => (c || "").trim().toLowerCase() === cleanEmail,
+      );
+    });
 
     if (!matched) {
       return {

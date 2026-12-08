@@ -1,5 +1,10 @@
 import db from "../db.server";
-import { extractEmailFromText, extractOrderNameFromText, isCancelActionIntent } from "./order-tracking.server";
+import {
+  extractEmailFromText,
+  extractOrderNameFromText,
+  isCancelActionIntent,
+  isOrderTrackingIntent,
+} from "./order-tracking.server";
 import {
   findRememberedCredentialsFromHistory,
   getRememberedCredentials,
@@ -124,6 +129,22 @@ export async function handleRefundReturnFlow(params: {
     (inFlow && parsePayload(conversation.pendingPayload)) || {
       step: "need_order",
     };
+
+  // Topic-switch escape hatch when waiting for initial credentials
+  if (
+    inFlow &&
+    (payload.step === "need_order" || payload.step === "need_email") &&
+    !extractOrderNameFromText(message) &&
+    !extractEmailFromText(message) &&
+    !isRefundReturnIntent(message) &&
+    (isOrderTrackingIntent(message) ||
+      /\b(product|products|sell|snowboard|hoodie|shirt|price|cost|buy|show\s+me|recommend|suggest|available|stock|policy|shipping)\b/i.test(
+        message,
+      ))
+  ) {
+    await clearPending(conversation.id);
+    return null;
+  }
 
   // Fresh start
   if (!inFlow && intent) {

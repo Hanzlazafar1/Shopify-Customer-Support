@@ -79,7 +79,8 @@ const AVAILABILITY_PATTERNS = /^(are\s*you\s*there|is\s*anyone\s*(there|here)|an
 
 const GRATITUDE_PATTERNS = /^(thanks|thank\s*you|thank\s*u|thx|tysm|appreciate\s*it|many\s*thanks|jazakallah)\b/i;
 const FAREWELL_PATTERNS = /^(bye|goodbye|good\s*bye|cya|see\s*you|see\s*ya|take\s*care|have\s*a\s*good\s*(day|one)|talk\s*later|thats\s*all|that\s*is\s*all|nothing\s*else)\b/i;
-const ACKNOWLEDGMENT_PATTERNS = /^(ok|okay|k|got\s*it|understood|alright|all\s*right|cool|perfect|nice|sure|fine|great|awesome|good|sounds\s*good|yes|yeah|yup|yep)\b/i;
+const ACKNOWLEDGMENT_PATTERNS = /^(ok|okay|okok|ok\s*ok|okay\s*okay|k|kk|got\s*it|understood|alright|all\s*right|cool|perfect|nice|sure|fine|great|awesome|good|sounds\s*good|yes|yeah|yup|yep|acha|theek(\s*hai)?)\b/i;
+const BARE_CANCEL_PATTERNS = /^(cancel|cancle|stop|nevermind|never\s*mind|quit|exit|chodo|chor\s*do|rehne\s*do)$/i;
 const IDENTITY_PATTERNS = /^(who\s*are\s*you|what\s*are\s*you|what\s*is\s*your\s*name|who\s*made\s*you|are\s*you\s*(a\s*)?(robot|ai|bot|real|human))\b/i;
 const HELP_PATTERNS = /^(help|help\s*me|can\s*you\s*help(\s*me)?|what\s*can\s*you\s*do|how\s*can\s*you\s*help|menu|options)\b/i;
 
@@ -184,7 +185,7 @@ export function handleQuickConversationRules(
     };
   }
 
-  // 7. Short affirmations & acknowledgments ("ok", "good", "cool", "yes", "sure")
+  // 7. Short affirmations & acknowledgments ("ok", "okok", "kk", "good", "cool", "yes", "sure")
   if (ACKNOWLEDGMENT_PATTERNS.test(clean) && words.length <= 3) {
     return {
       handled: true,
@@ -193,6 +194,14 @@ export function handleQuickConversationRules(
         `Great! How else can I assist you today?`,
         `Understood! What would you like to explore next?`,
       ]),
+    };
+  }
+
+  // 7b. Bare cancel/stop when no active flow is running (never intercepts "cancel my order")
+  if (BARE_CANCEL_PATTERNS.test(clean)) {
+    return {
+      handled: true,
+      reply: `Okay, stopped. Let me know how else I can help you today!`,
     };
   }
 
