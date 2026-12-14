@@ -1,8 +1,7 @@
 import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { Link, Outlet, useLoaderData, useRouteError } from "react-router";
+import { Outlet, useLoaderData, useRouteError } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
-import { NavMenu } from "@shopify/app-bridge-react";
 
 import { authenticate } from "../shopify.server";
 import {
@@ -49,27 +48,28 @@ export default function App() {
 
   return (
     <AppProvider embedded apiKey={apiKey}>
-      <NavMenu>
+      {/* Requires embedded+apiKey so app-bridge.js loads and hoists nav into admin sidebar. */}
+      <s-app-nav>
         {hasAccess ? (
           <>
-            <Link to="/app" rel="home">
+            <s-link href="/app" rel="home">
               Dashboard
-            </Link>
-            <Link to="/app/inbox">Inbox</Link>
+            </s-link>
+            <s-link href="/app/inbox">Inbox</s-link>
             {emailAccess ? (
-              <Link to="/app/email-responder">Email</Link>
+              <s-link href="/app/email-responder">Email</s-link>
             ) : null}
-            <Link to="/app/ai-rules">AI Rules</Link>
-            <Link to="/app/widget">Widget</Link>
-            <Link to="/app/analytics">Analytics</Link>
-            <Link to="/app/settings">Settings</Link>
+            <s-link href="/app/ai-rules">AI Rules</s-link>
+            <s-link href="/app/widget">Widget</s-link>
+            <s-link href="/app/analytics">Analytics</s-link>
+            <s-link href="/app/settings">Settings</s-link>
           </>
         ) : (
-          <Link to="/app/settings/plans" rel="home">
+          <s-link href="/app/settings/plans" rel="home">
             Choose a plan
-          </Link>
+          </s-link>
         )}
-      </NavMenu>
+      </s-app-nav>
       <Outlet context={{ hasAccess, emailAccess, planName }} />
     </AppProvider>
   );

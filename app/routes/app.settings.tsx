@@ -412,7 +412,7 @@ export default function SettingsIndex() {
           <h2>Storefront setup</h2>
           <p className="hint">
             Enable the theme app embed for shop <strong>{shop}</strong> in Online
-            Store → Themes → App embeds → Customer Chat.
+            Store → Themes → App embeds → Customer Chat Widget.
           </p>
           <div className="code">
             Theme editor → App embeds → turn on “Customer Chat Widget”

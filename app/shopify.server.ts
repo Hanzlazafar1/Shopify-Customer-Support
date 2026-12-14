@@ -8,8 +8,8 @@ import { PrismaSessionStorage } from "@shopify/shopify-app-session-storage-prism
 import prisma from "./db.server";
 
 const shopify = shopifyApp({
-  apiKey: process.env.SHOPIFY_API_KEY || "649d1f656891f2e71e8cb4b9051304f0",
-  apiSecretKey: process.env.SHOPIFY_API_SECRET || "standalone_secret_fallback_key",
+  apiKey: process.env.SHOPIFY_API_KEY || "",
+  apiSecretKey: process.env.SHOPIFY_API_SECRET || "",
 
   apiVersion: ApiVersion.July26,
   scopes: process.env.SCOPES?.split(",") || ["read_products"],

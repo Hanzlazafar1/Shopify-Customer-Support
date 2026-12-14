@@ -13,7 +13,7 @@
       <div class="ai-agent-avatar">🤖</div>
       <div>
         <strong style="display: block; font-size: 16px;">AI Assistant</strong>
-        <span style="font-size: 12px; color: #a3e635; display: flex; align-items: center; gap: 4px;">
+        <span style="font-size: 12px; display: flex; align-items: center; gap: 4px; opacity: 0.9;">
           <span style="width: 8px; height: 8px; background: #22c55e; border-radius: 50%; display: inline-block;"></span> Online
         </span>
       </div>
@@ -41,43 +41,77 @@
   </div>
 </div>
 
-<!-- Styling CSS -->
+{%- liquid
+  assign ai_brand_primary = '#008060'
+  assign ai_brand_on_primary = '#ffffff'
+  if shop.brand and shop.brand.colors and shop.brand.colors.primary.size > 0
+    if shop.brand.colors.primary[0].background != blank
+      assign ai_brand_primary = shop.brand.colors.primary[0].background
+    endif
+    if shop.brand.colors.primary[0].foreground != blank
+      assign ai_brand_on_primary = shop.brand.colors.primary[0].foreground
+    endif
+  endif
+-%}
+<script>
+  window.__AI_CHAT_STORE_THEME = {
+    primary: {{ ai_brand_primary | json }},
+    onPrimary: {{ ai_brand_on_primary | json }}
+  };
+</script>
+<!-- Styling CSS — full chat theme from store brand or Widget custom color -->
 <style>
-  #ai-chat-widget-button { position: fixed; bottom: 25px; right: 25px; width: 60px; height: 60px; background-color: #008060; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.15); cursor: pointer; z-index: 999999; transition: transform 0.2s ease; }
+  :root {
+    --ai-chat-primary: {{ ai_brand_primary }};
+    --ai-chat-on-primary: {{ ai_brand_on_primary }};
+    --ai-chat-header: {{ ai_brand_primary }};
+    --ai-chat-header-text: {{ ai_brand_on_primary }};
+    --ai-chat-surface: #ffffff;
+    --ai-chat-panel: #f4f6f8;
+    --ai-chat-text: #202223;
+    --ai-chat-muted: #6d7175;
+    --ai-chat-border: #e1e3e5;
+  }
+  #ai-chat-widget-button { position: fixed; bottom: 25px; right: 25px; left: auto; width: 60px; height: 60px; background-color: var(--ai-chat-primary); color: var(--ai-chat-on-primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.15); cursor: pointer; z-index: 999999; transition: transform 0.2s ease, background-color 0.2s ease; }
   #ai-chat-widget-button:hover { transform: scale(1.05); }
-  #ai-chat-sidebar { position: fixed; top: 0; right: -380px; width: 360px; height: 100vh; background: #ffffff; box-shadow: -4px 0 20px rgba(0,0,0,0.15); z-index: 9999999; transition: right 0.3s ease-in-out; display: flex; flex-direction: column; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  #ai-chat-sidebar { position: fixed; top: 0; right: -380px; left: auto; width: 360px; height: 100vh; background: var(--ai-chat-surface); box-shadow: -4px 0 20px rgba(0,0,0,0.15); z-index: 9999999; transition: right 0.3s ease-in-out, left 0.3s ease-in-out; display: flex; flex-direction: column; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--ai-chat-text); }
   #ai-chat-sidebar.open { right: 0; }
-  .ai-chat-header { background: #1a1a1a; color: white; padding: 15px 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e1e3e5; }
-  .ai-agent-avatar { width: 35px; height: 35px; background: #333; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; }
-  .ai-close-btn { font-size: 28px; cursor: pointer; color: #ccc; }
-  .ai-close-btn:hover { color: white; }
-  .ai-chat-messages { flex: 1; padding: 20px; overflow-y: auto; background: #f4f6f8; display: flex; flex-direction: column; gap: 12px; }
+  #ai-chat-sidebar[data-pos="left"] { left: -380px; right: auto; box-shadow: 4px 0 20px rgba(0,0,0,0.15); }
+  #ai-chat-sidebar[data-pos="left"].open { left: 0; right: auto; }
+  .ai-chat-header { background: var(--ai-chat-header); color: var(--ai-chat-header-text); padding: 15px 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.12); }
+  .ai-agent-avatar { width: 35px; height: 35px; background: rgba(255,255,255,0.18); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .ai-close-btn { font-size: 28px; cursor: pointer; color: var(--ai-chat-header-text); opacity: 0.75; }
+  .ai-close-btn:hover { opacity: 1; }
+  .ai-chat-messages { flex: 1; padding: 20px; overflow-y: auto; background: var(--ai-chat-panel); display: flex; flex-direction: column; gap: 12px; }
   .ai-message { max-width: 80%; padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.4; }
-  .ai-message-received { background: #ffffff; color: #333; align-self: flex-start; border-bottom-left-radius: 2px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
-  .ai-message-sent { background: #008060; color: white; align-self: flex-end; border-bottom-right-radius: 2px; }
+  .ai-message-received { background: var(--ai-chat-surface); color: var(--ai-chat-text); align-self: flex-start; border-bottom-left-radius: 2px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+  .ai-message-sent { background: var(--ai-chat-primary); color: var(--ai-chat-on-primary); align-self: flex-end; border-bottom-right-radius: 2px; }
   .ai-chat-categories { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
-  .ai-cat-btn { background: #ffffff; border: 1px solid #008060; color: #008060; padding: 10px; border-radius: 8px; cursor: pointer; text-align: left; font-size: 13px; font-weight: 500; transition: all 0.2s ease; }
-  .ai-cat-btn:hover { background: #f0fdf4; }
+  .ai-cat-btn { background: var(--ai-chat-surface); border: 1px solid var(--ai-chat-primary); color: var(--ai-chat-primary); padding: 10px; border-radius: 8px; cursor: pointer; text-align: left; font-size: 13px; font-weight: 500; transition: all 0.2s ease; }
+  .ai-cat-btn:hover { background: color-mix(in srgb, var(--ai-chat-primary) 10%, white); }
   .ai-product-list { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; max-width: 100%; align-self: stretch; }
   .ai-product-card {
     display: flex; gap: 10px; align-items: center; text-decoration: none; color: inherit;
-    background: #fff; border: 1px solid #e1e3e5; border-radius: 10px; padding: 8px 10px;
+    background: var(--ai-chat-surface); border: 1px solid var(--ai-chat-border); border-radius: 10px; padding: 8px 10px;
     box-shadow: 0 1px 2px rgba(0,0,0,0.04); transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
-  .ai-product-card:hover { border-color: #008060; box-shadow: 0 2px 8px rgba(0,128,96,0.12); }
+  .ai-product-card:hover { border-color: var(--ai-chat-primary); box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
   .ai-product-img {
     width: 52px; height: 52px; border-radius: 8px; object-fit: cover; background: #f1f2f3; flex-shrink: 0;
   }
   .ai-product-img.placeholder {
-    display: flex; align-items: center; justify-content: center; font-size: 18px; color: #8c9196;
+    display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--ai-chat-muted);
   }
   .ai-product-meta { min-width: 0; flex: 1; }
-  .ai-product-title { font-size: 13px; font-weight: 700; color: #202223; line-height: 1.3; margin: 0 0 2px; }
-  .ai-product-price { font-size: 12px; color: #008060; font-weight: 600; margin: 0; }
-  .ai-product-cta { font-size: 11px; color: #6d7175; margin: 2px 0 0; }
-  .ai-chat-footer { padding: 15px; background: white; border-top: 1px solid #e1e3e5; display: flex; gap: 10px; }
-  #ai-chat-input { flex: 1; padding: 10px; border: 1px solid #babfc3; border-radius: 6px; outline: none; font-size: 14px; }
-  #ai-send-btn { background: #008060; color: white; border: none; padding: 10px 15px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .ai-product-title { font-size: 13px; font-weight: 700; color: var(--ai-chat-text); line-height: 1.3; margin: 0 0 2px; }
+  .ai-product-price { font-size: 12px; color: var(--ai-chat-primary); font-weight: 600; margin: 0; }
+  .ai-product-cta { font-size: 11px; color: var(--ai-chat-muted); margin: 2px 0 0; }
+  .ai-chat-footer { padding: 15px; background: var(--ai-chat-surface); border-top: 1px solid var(--ai-chat-border); display: flex; gap: 10px; }
+  #ai-chat-input { flex: 1; padding: 10px; border: 1px solid #babfc3; border-radius: 6px; outline: none; font-size: 14px; color: var(--ai-chat-text); }
+  #ai-chat-input:focus { border-color: var(--ai-chat-primary); box-shadow: 0 0 0 1px var(--ai-chat-primary); }
+  #ai-send-btn { background: var(--ai-chat-primary); color: var(--ai-chat-on-primary); border: none; padding: 10px 15px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .ai-chat-header strong { color: inherit; }
+  .ai-chat-header span { color: inherit; opacity: 0.85; }
 </style>
 <!-- Interactivity JavaScript Engine -->
 <script>
@@ -85,9 +119,107 @@
   const STORAGE_KEY = 'shopify_ai_chat_session_id';
   const EXPIRY_KEY = 'shopify_ai_chat_session_expiry';
   const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
-  const FEATURES_KEY = 'shopify_ai_chat_features'; 
+  const FEATURES_KEY = 'shopify_ai_chat_features';
+  const WIDGET_KEY = 'shopify_ai_chat_widget';
 
   let activeConversationId = null;
+
+  function widgetCacheKey() {
+    return WIDGET_KEY + ':' + getCurrentShop();
+  }
+
+  function contrastOn(hex) {
+    var h = (hex || '').replace('#', '');
+    if (h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+    if (h.length !== 6) return '#ffffff';
+    var r = parseInt(h.slice(0, 2), 16);
+    var g = parseInt(h.slice(2, 4), 16);
+    var b = parseInt(h.slice(4, 6), 16);
+    var yiq = (r * 299 + g * 587 + b * 114) / 1000;
+    return yiq >= 150 ? '#111111' : '#ffffff';
+  }
+
+  function readCssColor(varName) {
+    try {
+      var raw = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+      if (!raw) return null;
+      if (raw.indexOf('#') === 0) return raw;
+      if (/^\d+\s*,\s*\d+\s*,\s*\d+/.test(raw)) return 'rgb(' + raw + ')';
+      if (raw.indexOf('rgb') === 0) return raw;
+      return raw;
+    } catch (e) { return null; }
+  }
+
+  function detectThemePrimary() {
+    var store = window.__AI_CHAT_STORE_THEME || {};
+    var fromBrand = store.primary;
+    var candidates = [
+      '--color-button',
+      '--color-base-accent-1',
+      '--color-primary',
+      '--color-accent',
+      '--color-link',
+      '--gradient-base-accent-1'
+    ];
+    for (var i = 0; i < candidates.length; i++) {
+      var c = readCssColor(candidates[i]);
+      if (c) return { primary: c, onPrimary: contrastOn(c) };
+    }
+    if (fromBrand) {
+      return { primary: fromBrand, onPrimary: store.onPrimary || contrastOn(fromBrand) };
+    }
+    return { primary: '#008060', onPrimary: '#ffffff' };
+  }
+
+  function setChatThemeColors(primary, onPrimary) {
+    var root = document.documentElement;
+    var on = onPrimary || contrastOn(primary);
+    root.style.setProperty('--ai-chat-primary', primary);
+    root.style.setProperty('--ai-chat-on-primary', on);
+    root.style.setProperty('--ai-chat-header', primary);
+    root.style.setProperty('--ai-chat-header-text', on);
+  }
+
+  function applyWidgetTheme(widget) {
+    if (!widget) return;
+
+    var theme;
+    if (widget.themeMode === 'custom') {
+      theme = {
+        primary: widget.primaryColor || '#008060',
+        onPrimary: contrastOn(widget.primaryColor || '#008060')
+      };
+    } else {
+      theme = detectThemePrimary();
+    }
+    setChatThemeColors(theme.primary, theme.onPrimary);
+
+    var btn = document.getElementById('ai-chat-widget-button');
+    var sidebar = document.getElementById('ai-chat-sidebar');
+    var onLeft = widget.position === 'left';
+
+    if (btn) {
+      if (onLeft) {
+        btn.style.left = '25px';
+        btn.style.right = 'auto';
+      } else {
+        btn.style.right = '25px';
+        btn.style.left = 'auto';
+      }
+    }
+
+    if (sidebar) {
+      sidebar.setAttribute('data-pos', onLeft ? 'left' : 'right');
+    }
+
+    var nameEl = document.querySelector('.ai-chat-header strong');
+    if (nameEl && widget.agentName) nameEl.textContent = widget.agentName;
+
+    var welcome = document.getElementById('ai-default-welcome');
+    if (welcome && widget.greeting) {
+      welcome.textContent = widget.greeting;
+    }
+  }
 
   const CATEGORY_DEFS = [
     { key: 'allowOrderTracking', id: 'Order Tracking', label: '📦 Order Tracking' },
@@ -136,14 +268,24 @@
     try {
       const cached = sessionStorage.getItem(featuresCacheKey());
       if (cached) renderCategoryButtons(JSON.parse(cached));
+      const cachedWidget = sessionStorage.getItem(widgetCacheKey());
+      if (cachedWidget) applyWidgetTheme(JSON.parse(cachedWidget));
     } catch (e) {}
 
-    fetch('/apps/ai-chat', { method: 'GET', headers: { 'Accept': 'application/json' } })
+    fetch('/apps/ai-chat?shop=' + encodeURIComponent(getCurrentShop()), {
+      method: 'GET',
+      headers: { 'Accept': 'application/json' }
+    })
       .then(function(r) { return r.json(); })
       .then(function(data) {
-        if (!data.features) return;
-        try { sessionStorage.setItem(featuresCacheKey(), JSON.stringify(data.features)); } catch (e) {}
-        renderCategoryButtons(data.features);
+        if (data.features) {
+          try { sessionStorage.setItem(featuresCacheKey(), JSON.stringify(data.features)); } catch (e) {}
+          renderCategoryButtons(data.features);
+        }
+        if (data.widget) {
+          try { sessionStorage.setItem(widgetCacheKey(), JSON.stringify(data.widget)); } catch (e) {}
+          applyWidgetTheme(data.widget);
+        }
       })
       .catch(function() {});
   }

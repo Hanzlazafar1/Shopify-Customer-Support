@@ -68,6 +68,36 @@ function shopFromRequest(request: Request, bodyShop?: string) {
   return normalizeShopDomain(raw) || raw;
 }
 
+const DEFAULT_WIDGET = {
+  themeMode: "store" as "store" | "custom",
+  primaryColor: "#008060",
+  position: "right" as "left" | "right",
+  greeting: "Hi! How can we help?",
+  agentName: "AI Assistant",
+};
+
+async function loadWidgetConfig(shop: string) {
+  const settings = await db.appSettings.findUnique({
+    where: { shop },
+    select: {
+      aiAgentName: true,
+      widgetThemeMode: true,
+      widgetPrimaryColor: true,
+      widgetPosition: true,
+      widgetGreeting: true,
+    },
+  });
+  if (!settings) return DEFAULT_WIDGET;
+  return {
+    themeMode:
+      settings.widgetThemeMode === "custom" ? ("custom" as const) : ("store" as const),
+    primaryColor: settings.widgetPrimaryColor || DEFAULT_WIDGET.primaryColor,
+    position: settings.widgetPosition === "left" ? ("left" as const) : ("right" as const),
+    greeting: settings.widgetGreeting || DEFAULT_WIDGET.greeting,
+    agentName: settings.aiAgentName || DEFAULT_WIDGET.agentName,
+  };
+}
+
 async function loadFeatures(shop: string) {
   const settings = await db.appSettings.findUnique({
     where: { shop },
@@ -396,8 +426,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   }
   const hasAccess = await shopHasBillingAccess(shop);
   const features = hasAccess ? await loadFeatures(shop) : DISABLED_FEATURES;
+  const widget = await loadWidgetConfig(shop);
   return data(
-    { features, billingRequired: !hasAccess },
+    { features, widget, billingRequired: !hasAccess },
     { status: 200, headers: { ...corsHeaders, "Cache-Control": "private, max-age=15" } },
   );
 };
@@ -423,8 +454,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (clientAction === "get_features") {
       const hasAccess = await shopHasBillingAccess(shop);
       const features = hasAccess ? await loadFeatures(shop) : DISABLED_FEATURES;
+      const widget = await loadWidgetConfig(shop);
       return data(
-        { features, billingRequired: !hasAccess },
+        { features, widget, billingRequired: !hasAccess },
         { status: 200, headers: corsHeaders },
       );
     }

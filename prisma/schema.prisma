@@ -45,6 +45,12 @@ model AppSettings {
 
   enabledCategories    String   @default("Tracking,Refund,Inquiry") @db.VarChar(500)
 
+  // Storefront chat widget appearance (merchant Widget page)
+  widgetThemeMode      String   @default("store") @db.VarChar(16) // store | custom
+  widgetPrimaryColor   String   @default("#008060") @db.VarChar(32)
+  widgetPosition       String   @default("right") @db.VarChar(16)
+  widgetGreeting       String   @default("Hi! How can we help?") @db.VarChar(500)
+
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 }

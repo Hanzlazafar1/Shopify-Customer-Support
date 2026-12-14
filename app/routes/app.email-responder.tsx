@@ -838,7 +838,7 @@ export default function EmailResponderIndex() {
                       ? "No drafts yet. New mail will appear here once AI prepares a reply."
                       : currentView === "sent"
                         ? "No sent replies yet."
-                        : "Inbox is empty. New mail appears here automatically."
+                        : "Mailbox is empty. New mail appears here automatically."
                     : "Connect Gmail in Settings."}
                 </div>
               ) : (

@@ -457,7 +457,7 @@ export default function SettingsPlansPage() {
         </div>
       ) : (
         <div className="banner info" style={{ marginTop: 16 }}>
-          After you pick a plan, full Dashboard / Inbox access unlocks.
+          After you pick a plan, full Dashboard / Returns access unlocks.
         </div>
       )}
     </div>
